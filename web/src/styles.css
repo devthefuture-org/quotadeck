@@ -246,6 +246,7 @@ select { color: var(--ink); background: var(--panel); border: 1px solid var(--li
 .plan-form input, .plan-form select { width: 100%; border: 1px solid var(--line); color: var(--ink); background: var(--input-bg); border-radius: 12px; padding: 12px 14px; }
 .plan-form input::placeholder { color: var(--muted); }
 .plan-form p { color: var(--muted); font-size: 10px; line-height: 1.55; }
+.plan-form .plan-key-hint { color: var(--ink); font-size: 12px; }
 .plan-form code { color: var(--code-ink); overflow-wrap: anywhere; }
 .plan-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 15px; }
 .plan-actions button:disabled { opacity: .55; cursor: default; transform: none; }

@@ -39,6 +39,8 @@ QuotaDeck never reads the credentials themselves: it passes `CODEX_HOME` to Code
 
 ## Z.ai / GLM Coding Plan
 
+To use your personal subscription in Claude Code, open [Z.ai API Keys](https://z.ai/manage-apikey/apikey-list) and create a key under **Personal Coding Plan**. Keys created under **Standard API Key** use [separate API billing](https://docs.z.ai/devpack/notice/api-key-management) and can return error 1113 even when you have plan quota left.
+
 QuotaDeck can use:
 
 - explicit environment references in `config.yaml`;

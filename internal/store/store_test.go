@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -44,6 +45,47 @@ func TestSaveLatestHistoryAndPrune(t *testing.T) {
 	if err != nil || deleted != 1 {
 		t.Fatalf("expected one pruned snapshot, deleted=%d err=%v", deleted, err)
 	}
+}
+
+func TestReadWindowsWithOneConnection(t *testing.T) {
+	database, err := Open(filepath.Join(t.TempDir(), "quotadeck.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	// Each reader must finish even when every other connection is busy.
+	database.db.SetMaxOpenConns(1)
+	account := domain.Account{ID: "zai:test", ProviderID: "zai", Label: "Test", Source: "test"}
+	windows := []domain.QuotaWindow{
+		{ID: "weekly", Label: "Weekly", Kind: "tokens"},
+		{ID: "five-hour", Label: "5 hours", Kind: "tokens"},
+	}
+	if err := database.Save(t.Context(), account, domain.Snapshot{AccountID: account.ID, Windows: windows}); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("LatestStates", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		states, err := database.LatestStates(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(states) != 1 || !slices.Equal(states[0].Snapshot.Windows, windows) {
+			t.Fatalf("unexpected current state: %#v", states)
+		}
+	})
+	t.Run("History", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		history, err := database.History(ctx, account.ID, time.Time{}, time.Time{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(history) != 1 || !slices.Equal(history[0].Windows, windows) {
+			t.Fatalf("unexpected history: %#v", history)
+		}
+	})
 }
 
 func TestConcurrentSavesPersistEveryAccount(t *testing.T) {

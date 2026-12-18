@@ -529,6 +529,7 @@ function PlanSetup({ state, control, plans }: { state: StateResponse | null; con
           <label for={`${provider}-api-key`}>{apiPlans[provider].label} API key</label>
           <input
             id={`${provider}-api-key`}
+            aria-describedby={provider === 'zai' ? 'zai-key-hint' : undefined}
             ref={apiKeyInputs[provider]}
             type="password"
             value={apiKeys[provider]}
@@ -536,6 +537,11 @@ function PlanSetup({ state, control, plans }: { state: StateResponse | null; con
             placeholder={provider === 'kimi' && control?.kimi?.localAvailable ? 'Optional — local Kimi Code login detected' : control?.[provider]?.configured ? 'Key already available — leave blank to keep it' : `Paste your ${apiPlans[provider].label} API key`}
             onInput={event => setAPIKey(provider, event.currentTarget.value)}
           />
+          {provider === 'zai' && (
+            <p id="zai-key-hint" class="plan-key-hint">
+              Create your key under <strong>Personal Coding Plan</strong> to use your subscription. Keys from <strong>Standard API Key</strong> are billed separately.
+            </p>
+          )}
           <p>The key stays in private local files and is never returned to this page. QuotaDeck configures the official Anthropic-compatible endpoint <code>{control?.[provider]?.endpoint ?? apiPlans[provider].endpoint}</code>.</p>
           {provider === 'kimi' && <p>{control?.kimi?.localAvailable ? 'Your local Kimi Code login is available. Leave the key blank to use it; QuotaDeck renews the connection automatically.' : 'Sign in with kimi login to use your local Kimi Code connection automatically, or enter a Kimi Code API key.'}</p>}
           <div class="plan-actions">

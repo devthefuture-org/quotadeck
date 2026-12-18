@@ -198,10 +198,16 @@ func (s *Store) Save(ctx context.Context, account domain.Account, snapshot domai
 	return nil
 }
 
+// Read each snapshot and its windows in one statement. Requesting a second
+// connection while iterating rows can deadlock when all readers do it at once.
+const snapshotColumns = `s.fetched_at, s.source_age_seconds, s.status, s.stale, s.error_code, s.error_message,
+    (SELECT json_group_array(json(w.payload_json) ORDER BY w.position)
+     FROM quota_windows w WHERE w.snapshot_id = s.id)`
+
 func (s *Store) LatestStates(ctx context.Context) ([]domain.AccountState, error) {
 	rows, err := s.db.QueryContext(ctx, `
         SELECT a.id, a.provider_id, a.label, a.plan, a.active, a.disabled, a.source, a.source_meta_json,
-               s.id, s.fetched_at, s.source_age_seconds, s.status, s.stale, s.error_code, s.error_message
+               `+snapshotColumns+`
         FROM accounts a
         JOIN snapshots s ON s.id = (
             SELECT s2.id FROM snapshots s2 WHERE s2.account_id = a.id ORDER BY s2.fetched_at DESC, s2.id DESC LIMIT 1
@@ -213,15 +219,10 @@ func (s *Store) LatestStates(ctx context.Context) ([]domain.AccountState, error)
 	defer rows.Close()
 	var states []domain.AccountState
 	for rows.Next() {
-		state, snapshotID, err := scanState(rows)
+		state, err := scanState(rows)
 		if err != nil {
 			return nil, err
 		}
-		windows, err := s.windows(ctx, snapshotID)
-		if err != nil {
-			return nil, err
-		}
-		state.Snapshot.Windows = windows
 		states = append(states, state)
 	}
 	if err := rows.Err(); err != nil {
@@ -233,17 +234,12 @@ func (s *Store) LatestStates(ctx context.Context) ([]domain.AccountState, error)
 func (s *Store) Latest(ctx context.Context, accountID string) (domain.AccountState, error) {
 	row := s.db.QueryRowContext(ctx, `
         SELECT a.id, a.provider_id, a.label, a.plan, a.active, a.disabled, a.source, a.source_meta_json,
-               s.id, s.fetched_at, s.source_age_seconds, s.status, s.stale, s.error_code, s.error_message
+               `+snapshotColumns+`
         FROM accounts a
         JOIN snapshots s ON s.account_id = a.id
         WHERE a.id = ?
         ORDER BY s.fetched_at DESC, s.id DESC LIMIT 1`, accountID)
-	state, snapshotID, err := scanState(row)
-	if err != nil {
-		return domain.AccountState{}, err
-	}
-	state.Snapshot.Windows, err = s.windows(ctx, snapshotID)
-	return state, err
+	return scanState(row)
 }
 
 func (s *Store) AccountsByProvider(ctx context.Context, providerID string) ([]domain.Account, error) {
@@ -270,8 +266,7 @@ func (s *Store) AccountsByProvider(ctx context.Context, providerID string) ([]do
 }
 
 func (s *Store) History(ctx context.Context, accountID string, from, to time.Time) ([]domain.Snapshot, error) {
-	query := `SELECT id, fetched_at, source_age_seconds, status, stale, error_code, error_message
-              FROM snapshots WHERE account_id = ?`
+	query := `SELECT ` + snapshotColumns + ` FROM snapshots s WHERE s.account_id = ?`
 	args := []any{accountID}
 	if !from.IsZero() {
 		query += " AND fetched_at >= ?"
@@ -289,22 +284,9 @@ func (s *Store) History(ctx context.Context, accountID string, from, to time.Tim
 	defer rows.Close()
 	var history []domain.Snapshot
 	for rows.Next() {
-		var snapshotID int64
-		var fetchedAt string
-		var sourceAge sql.NullInt64
-		var snapshot domain.Snapshot
-		if err := rows.Scan(&snapshotID, &fetchedAt, &sourceAge, &snapshot.Status, &snapshot.Stale, &snapshot.ErrorCode, &snapshot.ErrorMessage); err != nil {
+		snapshot := domain.Snapshot{AccountID: accountID}
+		if err := scanSnapshot(rows, &snapshot); err != nil {
 			return nil, fmt.Errorf("scan history: %w", err)
-		}
-		snapshot.AccountID = accountID
-		snapshot.FetchedAt, _ = time.Parse(time.RFC3339Nano, fetchedAt)
-		if sourceAge.Valid {
-			value := sourceAge.Int64
-			snapshot.SourceAgeSec = &value
-		}
-		snapshot.Windows, err = s.windows(ctx, snapshotID)
-		if err != nil {
-			return nil, err
 		}
 		history = append(history, snapshot)
 	}
@@ -375,50 +357,32 @@ type scanner interface {
 	Scan(dest ...any) error
 }
 
-func scanState(row scanner) (domain.AccountState, int64, error) {
+func scanState(row scanner) (domain.AccountState, error) {
 	var state domain.AccountState
-	var active, disabled bool
-	var sourceMeta, fetchedAt string
-	var sourceAge sql.NullInt64
-	var snapshotID int64
-	err := row.Scan(
+	var sourceMeta string
+	err := scanSnapshot(row, &state.Snapshot,
 		&state.Account.ID, &state.Account.ProviderID, &state.Account.Label, &state.Account.Plan,
-		&active, &disabled, &state.Account.Source, &sourceMeta,
-		&snapshotID, &fetchedAt, &sourceAge, &state.Snapshot.Status, &state.Snapshot.Stale,
-		&state.Snapshot.ErrorCode, &state.Snapshot.ErrorMessage,
+		&state.Account.Active, &state.Account.Disabled, &state.Account.Source, &sourceMeta,
 	)
 	if err != nil {
-		return state, 0, err
+		return state, err
 	}
-	state.Account.Active, state.Account.Disabled = active, disabled
 	_ = json.Unmarshal([]byte(sourceMeta), &state.Account.SourceMeta)
 	state.Snapshot.AccountID = state.Account.ID
-	state.Snapshot.FetchedAt, _ = time.Parse(time.RFC3339Nano, fetchedAt)
-	if sourceAge.Valid {
-		value := sourceAge.Int64
-		state.Snapshot.SourceAgeSec = &value
-	}
-	return state, snapshotID, nil
+	return state, nil
 }
 
-func (s *Store) windows(ctx context.Context, snapshotID int64) ([]domain.QuotaWindow, error) {
-	rows, err := s.db.QueryContext(ctx, `
-        SELECT payload_json FROM quota_windows WHERE snapshot_id = ? ORDER BY position`, snapshotID)
-	if err != nil {
-		return nil, fmt.Errorf("query quota windows: %w", err)
+func scanSnapshot(row scanner, snapshot *domain.Snapshot, prefix ...any) error {
+	var fetchedAt string
+	var windows []byte
+	fields := append(prefix, &fetchedAt, &snapshot.SourceAgeSec, &snapshot.Status, &snapshot.Stale,
+		&snapshot.ErrorCode, &snapshot.ErrorMessage, &windows)
+	if err := row.Scan(fields...); err != nil {
+		return err
 	}
-	defer rows.Close()
-	var windows []domain.QuotaWindow
-	for rows.Next() {
-		var payload string
-		if err := rows.Scan(&payload); err != nil {
-			return nil, fmt.Errorf("scan quota window: %w", err)
-		}
-		var window domain.QuotaWindow
-		if err := json.Unmarshal([]byte(payload), &window); err != nil {
-			return nil, fmt.Errorf("decode quota window: %w", err)
-		}
-		windows = append(windows, window)
+	snapshot.FetchedAt, _ = time.Parse(time.RFC3339Nano, fetchedAt)
+	if err := json.Unmarshal(windows, &snapshot.Windows); err != nil {
+		return fmt.Errorf("decode quota windows: %w", err)
 	}
-	return windows, rows.Err()
+	return nil
 }
