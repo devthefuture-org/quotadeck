@@ -7,7 +7,7 @@ QuotaDeck runs on Linux as a native desktop application, a background service, a
 Download the latest `quotadeck_<version>_amd64.deb` from [GitHub Releases](https://github.com/devthefuture-org/quotadeck/releases/latest), then install it:
 
 ```bash
-sudo apt install ./quotadeck_0.1.0_amd64.deb
+sudo apt install ./quotadeck_0.2.13_amd64.deb
 ```
 
 Open **QuotaDeck** from the application menu. The package includes the daemon, desktop application, systemd user unit, and Cinnamon applet.
@@ -27,8 +27,8 @@ QuotaDeck uses the package's `pipx` dependency (or an existing `uv`) to install 
 Download `QuotaDeck-<version>-x86_64.AppImage`, make it executable, and launch it:
 
 ```bash
-chmod +x QuotaDeck-0.1.0-x86_64.AppImage
-./QuotaDeck-0.1.0-x86_64.AppImage
+chmod +x QuotaDeck-0.2.13-x86_64.AppImage
+./QuotaDeck-0.2.13-x86_64.AppImage
 ```
 
 ## Server and CLI

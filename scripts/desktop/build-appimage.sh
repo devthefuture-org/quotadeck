@@ -2,7 +2,7 @@
 set -euo pipefail
 
 architecture="${1:-amd64}"
-version="${VERSION:-0.1.0}"
+version="${VERSION:-0.2.13}"
 linuxdeploy_version="1-alpha-20251107-1"
 appimagetool_version="1.9.1"
 runtime_version="20251108"

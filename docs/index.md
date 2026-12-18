@@ -13,7 +13,7 @@ hero:
       text: Install QuotaDeck
       link: /getting-started
     - theme: alt
-      text: Download v0.1.0
+      text: Download v0.2.13
       link: https://github.com/devthefuture-org/quotadeck/releases/latest
 
 features:

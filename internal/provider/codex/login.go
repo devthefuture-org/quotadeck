@@ -244,7 +244,7 @@ func (s *loginSession) collectCompletions(out chan<- loginCompletion) {
 
 func (s *loginSession) begin(mode LoginMode) (LoginSnapshot, error) {
 	if _, err := s.conn.call(1, "initialize", map[string]any{
-		"clientInfo": map[string]string{"name": "quotadeck", "title": "QuotaDeck", "version": "0.1.0"},
+		"clientInfo": map[string]string{"name": "quotadeck", "title": "QuotaDeck", "version": "0.2.13"},
 	}); err != nil {
 		return LoginSnapshot{}, rpcFailure(s.home, s.conn.stderrTail, err)
 	}

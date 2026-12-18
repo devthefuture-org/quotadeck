@@ -1,5 +1,5 @@
 SHELL := /bin/bash
-VERSION ?= 0.1.0
+VERSION ?= 0.2.13
 GO_ENV := GOCACHE=/tmp/quotadeck-go-cache GOMODCACHE=/tmp/quotadeck-go-mod
 DESKTOP_GO ?= $(shell command -v go)
 DESKTOP_HOST_PATH ?= /usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin

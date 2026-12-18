@@ -51,7 +51,7 @@ Download the latest assets from [GitHub Releases](https://github.com/devthefutur
 ### Debian and Linux Mint
 
 ```bash
-sudo apt install ./quotadeck_0.1.0_amd64.deb
+sudo apt install ./quotadeck_0.2.13_amd64.deb
 ```
 
 The package contains the CLI/server, native Wails desktop application, systemd user unit, launcher, and Cinnamon panel applet. Open **QuotaDeck** from the application menu after installation.
@@ -59,8 +59,8 @@ The package contains the CLI/server, native Wails desktop application, systemd u
 ### Portable AppImage
 
 ```bash
-chmod +x QuotaDeck-0.1.0-x86_64.AppImage
-./QuotaDeck-0.1.0-x86_64.AppImage
+chmod +x QuotaDeck-0.2.13-x86_64.AppImage
+./QuotaDeck-0.2.13-x86_64.AppImage
 ```
 
 See the [installation guide](https://devthefuture-org.github.io/quotadeck/getting-started) for the standalone CLI, source builds, and first diagnostics.
@@ -82,7 +82,7 @@ The recommended development environment is [Devbox](https://www.jetify.com/devbo
 ```bash
 devbox run bootstrap
 devbox run test
-devbox run -- make package-deb VERSION=0.2.9
+devbox run -- make package-deb VERSION=0.2.13
 ```
 
 Linux desktop builds deliberately use the host C compiler and GTK/WebKitGTK development libraries, even when invoked through Devbox. This keeps `.deb` executables linked to distribution libraries instead of the machine-specific Nix store. On Debian/Ubuntu, install `build-essential`, `pkg-config`, `libgtk-3-dev`, and `libwebkit2gtk-4.1-dev`. Without Devbox, Go 1.25+, Node.js 22+, npm, ImageMagick, and `dpkg-deb` are also required.

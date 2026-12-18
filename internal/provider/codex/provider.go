@@ -166,7 +166,7 @@ func (p *Provider) rpc(ctx context.Context, home string) ([]byte, []byte, error)
 	}
 	defer connection.close()
 	if _, err := connection.call(1, "initialize", map[string]any{
-		"clientInfo": map[string]string{"name": "quotadeck", "title": "QuotaDeck", "version": "0.1.0"},
+		"clientInfo": map[string]string{"name": "quotadeck", "title": "QuotaDeck", "version": "0.2.13"},
 	}); err != nil {
 		return nil, nil, rpcFailure(home, connection.stderrTail, err)
 	}

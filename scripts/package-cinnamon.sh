@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-version="${VERSION:-0.1.0}"
+version="${VERSION:-0.2.13}"
 project_root="$(cd "$(dirname "$0")/.." && pwd)"
 source_dir="$project_root/packaging/cinnamon/quotadeck@local"
 output="$project_root/dist/quotadeck-cinnamon-applet_${version}.zip"

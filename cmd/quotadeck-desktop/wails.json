@@ -10,7 +10,7 @@
   "info": {
     "companyName": "QuotaDeck",
     "productName": "QuotaDeck",
-    "productVersion": "0.1.0",
+    "productVersion": "0.2.13",
     "copyright": "Copyright © 2026",
     "comments": "Local multi-provider AI quota dashboard"
   }

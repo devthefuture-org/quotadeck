@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-version="${VERSION:-0.1.0}"
+version="${VERSION:-0.2.13}"
 architecture="${ARCH:-$(dpkg --print-architecture)}"
 project_root="$(cd "$(dirname "$0")/.." && pwd)"
 package_root="$(mktemp -d)"

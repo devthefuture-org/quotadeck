@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-version="${VERSION:-0.1.0}"
+version="${VERSION:-0.2.13}"
 architecture="${ARCH:-amd64}"
 project_root="$(cd "$(dirname "$0")/.." && pwd)"
 dist_dir="$project_root/dist"
