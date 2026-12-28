@@ -60,8 +60,22 @@ func (m *Manager) Messages(w http.ResponseWriter, r *http.Request) {
 	}
 	var req messagesRequest
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<20))
-	var extra any
-	if decoder.Decode(&req) != nil || !errors.Is(decoder.Decode(&extra), io.EOF) {
+	err := decoder.Decode(&req)
+	if err == nil {
+		var extra json.RawMessage
+		err = decoder.Decode(&extra)
+		if err == nil {
+			err = errors.New("unexpected trailing data")
+		} else if errors.Is(err, io.EOF) {
+			err = nil
+		}
+	}
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeGatewayError(w, &inferenceError{400, "invalid_request_error", "prompt is too long: request exceeds QuotaDeck's 16 MiB limit"})
+			return
+		}
 		writeGatewayError(w, &inferenceError{400, "invalid_request_error", "invalid Anthropic Messages request"})
 		return
 	}
@@ -70,7 +84,8 @@ func (m *Manager) Messages(w http.ResponseWriter, r *http.Request) {
 		writeGatewayError(w, &inferenceError{400, "invalid_request_error", err.Error()})
 		return
 	}
-	payload, err := json.Marshal(data)
+	compact := req.isCompaction()
+	payload, err := marshalRequest(data, compact)
 	if err != nil {
 		writeGatewayError(w, &inferenceError{400, "invalid_request_error", "invalid tool or model input"})
 		return
@@ -109,7 +124,12 @@ func (m *Manager) Messages(w http.ResponseWriter, r *http.Request) {
 			return writeEvent(w, event, data)
 		}
 	}
-	if err := translateStream(response.Body, &stream); err != nil {
+	if compact && req.Stream {
+		err = translateCompactionStream(response.Body, &stream, 15*time.Second)
+	} else {
+		err = translateStream(response.Body, &stream)
+	}
+	if err != nil {
 		var failure *inferenceError
 		if !errors.As(err, &failure) {
 			failure = &inferenceError{502, "api_error", "QuotaDeck could not read the OpenAI response stream"}

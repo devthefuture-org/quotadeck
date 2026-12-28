@@ -40,6 +40,8 @@ Claude Code starts on **GPT-6.3 Astra** when your plan offers it. The **Default*
 
 Use **Reapply ChatGPT settings** to update an active plan, then restart any open editor session. QuotaDeck uses the plan catalog to configure the auto-compact window for each model and exposes the same windows to hooks as a JSON map in `QUOTADECK_CHATGPT_CONTEXT_WINDOWS`. Per-model auto-compact settings require Claude Code 2.1.288 or later.
 
+When Claude Code asks for a conversation summary, QuotaDeck keeps the stream alive during pauses. For recognized compaction requests above 320 KiB, it asks for a concise summary and fits complete tool calls and results into the remaining space, prioritizing recent exchanges. Conversation messages, user attachments and earlier summaries take priority even if they exceed that target. This affects only the request sent for summarization. Ordinary turns and the local transcript are unchanged.
+
 Use **Auto mode classifier** in the ChatGPT plan panel to choose the model that checks permissions. The default is GPT-6 Luna if available, or the default conversation model otherwise. The setting applies separately from the conversation model and also works with `quotadeck claude`. It requires Claude Code 2.1.302 or later.
 
 For a single standalone session, run `quotadeck claude` from your project directory. To pick a model, use `quotadeck claude --model MODEL`. Pass Claude Code options after `--`. Use the same QuotaDeck configuration for the server and launcher.
