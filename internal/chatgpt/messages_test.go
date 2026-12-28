@@ -52,6 +52,70 @@ func TestConvertConversationPreservesAssistantTextAndToolHistory(t *testing.T) {
 	}
 }
 
+func TestConvertCompactionHistoryWithDocumentsAndToolReferences(t *testing.T) {
+	var req messagesRequest
+	if err := json.Unmarshal([]byte(`{
+		"model": "gpt-6.3-astra",
+		"messages": [
+			{"role":"assistant","content":[
+				{"type":"tool_use","id":"search","name":"ToolSearch","input":{}}
+			]},
+			{"role":"user","content":[
+				{"type":"tool_result","tool_use_id":"search","content":[
+					{"type":"tool_reference","tool_name":"Read"}
+				]},
+				{"type":"text","text":"Compare these."},
+				{"type":"document","title":"one.txt","source":{"type":"text","media_type":"text/plain","data":"one\ntwo"}},
+				{"type":"document","title":"two.txt","context":"Updated","source":{"type":"text","media_type":"text/plain","data":"three"}}
+			]},
+			{"role":"assistant","content":[{"type":"tool_use","id":"read","name":"Read","input":{}}]},
+			{"role":"user","content":[
+				{"type":"tool_result","tool_use_id":"read","content":[
+					{"type":"text","text":"Result"},
+					{"type":"document","source":{"type":"text","data":"fixture"}}
+				]},
+				{"type":"text","text":"Summarize this conversation."}
+			]}
+		]
+	}`), &req); err != nil {
+		t.Fatal(err)
+	}
+	payload, err := req.convert()
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := func(s string) object { return object{"type": "input_text", "text": s} }
+	want := []object{
+		{"type": "function_call", "name": "ToolSearch", "call_id": "search", "arguments": "{}"},
+		{"type": "function_call_output", "call_id": "search", "output": `Tool reference "Read"`},
+		{"type": "message", "role": "user", "content": []object{
+			text("Compare these."), text("Document \"one.txt\"\none\ntwo"), text("Document \"two.txt\"\nUpdated\nthree"),
+		}},
+		{"type": "function_call", "name": "Read", "call_id": "read", "arguments": "{}"},
+		{"type": "function_call_output", "call_id": "read", "output": []object{text("Result"), text("fixture")}},
+		{"type": "message", "role": "user", "content": []object{text("Summarize this conversation.")}},
+	}
+	if !reflect.DeepEqual(payload["input"], want) {
+		t.Fatal("document contents, order or tool associations changed during compaction")
+	}
+}
+
+func TestRejectUnsupportedDocuments(t *testing.T) {
+	for _, source := range []string{
+		`{"type":"url","url":"https://example.org/private"}`,
+		`{"type":"base64","media_type":"application/pdf","data":"private"}`,
+		`{"type":"text","media_type":"application/octet-stream","data":"private"}`,
+	} {
+		raw := json.RawMessage(`[{"type":"document","title":"private","source":` + source + `}]`)
+		if _, err := convertMessage("user", raw); err == nil || strings.Contains(err.Error(), "private") {
+			t.Fatal("expected a generic error for an unsupported document")
+		}
+		if _, err := convertToolResult(contentBlock{Content: raw}); err == nil || strings.Contains(err.Error(), "private") {
+			t.Fatal("expected a generic error for an unsupported tool document")
+		}
+	}
+}
+
 func TestGatewayErrorsKeepStructuredDetails(t *testing.T) {
 	response := &http.Response{
 		StatusCode: http.StatusBadRequest,

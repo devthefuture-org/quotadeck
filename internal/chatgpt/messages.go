@@ -33,10 +33,13 @@ type messagesRequest struct {
 type contentBlock struct {
 	Type      string          `json:"type"`
 	Text      string          `json:"text"`
+	Title     string          `json:"title"`
+	Context   string          `json:"context"`
 	ID        string          `json:"id"`
 	Name      string          `json:"name"`
 	Input     json.RawMessage `json:"input"`
 	ToolUseID string          `json:"tool_use_id"`
+	ToolName  string          `json:"tool_name"`
 	Content   json.RawMessage `json:"content"`
 	IsError   bool            `json:"is_error"`
 	Source    struct {
@@ -156,6 +159,15 @@ func convertMessage(role string, raw json.RawMessage) ([]object, error) {
 				return nil, errors.New("only base64 user images are supported")
 			}
 			contents = append(contents, image)
+		case "document":
+			if role != "user" {
+				return nil, errors.New("documents require a user message")
+			}
+			document, err := convertDocument(block)
+			if err != nil {
+				return nil, err
+			}
+			contents = append(contents, document)
 		case "tool_use":
 			var args map[string]any
 			if role != "assistant" || block.ID == "" || block.Name == "" ||
@@ -193,6 +205,25 @@ func convertImage(block contentBlock) (object, error) {
 	return object{"type": "input_image", "image_url": "data:" + block.Source.MediaType + ";base64," + block.Source.Data, "detail": "auto"}, nil
 }
 
+// Claude Code replays text attachments as document blocks during compaction.
+// Keep their contents in place, without fetching URLs or treating binary data as text.
+func convertDocument(block contentBlock) (object, error) {
+	source := block.Source
+	if source.Type != "text" || (source.MediaType != "" && source.MediaType != "text/plain") {
+		return nil, errors.New("only inline plain text documents are supported")
+	}
+	var text strings.Builder
+	if block.Title != "" {
+		fmt.Fprintf(&text, "Document %q\n", block.Title)
+	}
+	if block.Context != "" {
+		text.WriteString(block.Context)
+		text.WriteByte('\n')
+	}
+	text.WriteString(source.Data)
+	return object{"type": "input_text", "text": text.String()}, nil
+}
+
 func convertToolResult(block contentBlock) (any, error) {
 	blocks, err := decodeContent(block.Content)
 	if err != nil {
@@ -212,6 +243,18 @@ func convertToolResult(block contentBlock) (any, error) {
 				return nil, err
 			}
 			contents = append(contents, image)
+		case "document":
+			document, err := convertDocument(part)
+			if err != nil {
+				return nil, err
+			}
+			contents = append(contents, document)
+		case "tool_reference":
+			// A historical ToolSearch result describes a tool, it does not call it.
+			if part.ToolName == "" {
+				return nil, errors.New("missing tool reference name")
+			}
+			contents = append(contents, object{"type": "input_text", "text": fmt.Sprintf("Tool reference %q", part.ToolName)})
 		default:
 			return nil, fmt.Errorf("unsupported tool result content type %q", part.Type)
 		}
