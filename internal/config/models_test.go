@@ -18,7 +18,7 @@ func TestDefaultModelsShipCurrentGatewayModels(t *testing.T) {
 	if models.ZAI.Model != "glm-5.4[1m]" || models.ZAI.ContextWindow != 1_000_000 {
 		t.Fatalf("Z.ai must default to GLM-5.4 with the 1M window: %#v", models.ZAI)
 	}
-	if models.ChatGPT.Fable.Model == "" || models.ChatGPT.Classifier == "" {
+	if models.ChatGPT.Model != "gpt-6.3-astra" || models.ChatGPT.Fable.Model == "" || models.ChatGPT.Classifier == "" {
 		t.Fatalf("ChatGPT preferences are missing: %#v", models.ChatGPT)
 	}
 }
@@ -42,8 +42,24 @@ func TestLoadOverridesModelsFieldByField(t *testing.T) {
 	if cfg.Models.Kimi != defaults.Kimi || cfg.Models.OpenCode != defaults.OpenCode {
 		t.Fatalf("untouched gateways must keep their defaults: %#v", cfg.Models)
 	}
-	if cfg.Models.ChatGPT.Classifier != "gpt-6-mini" || cfg.Models.ChatGPT.Fable != defaults.ChatGPT.Fable {
+	chatGPT := defaults.ChatGPT
+	chatGPT.Classifier = "gpt-6-mini"
+	if cfg.Models.ChatGPT != chatGPT {
 		t.Fatalf("partial ChatGPT override = %#v", cfg.Models.ChatGPT)
+	}
+}
+
+func TestChatGPTModelOverrideKeepsOtherPreferences(t *testing.T) {
+	for _, model := range []string{"gpt-6.2-sol", ""} {
+		cfg, err := Load(writeConfig(t, "models:\n  chatgpt:\n    model: \""+model+"\"\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := DefaultModels().ChatGPT
+		want.Model = model
+		if cfg.Models.ChatGPT != want {
+			t.Fatalf("ChatGPT preferences = %#v, want %#v", cfg.Models.ChatGPT, want)
+		}
 	}
 }
 
@@ -54,6 +70,7 @@ func TestLoadRejectsInvalidModels(t *testing.T) {
 		{"models:\n  opencode:\n    contextWindow: 5000\n", "models.opencode.contextWindow"},
 		{"models:\n  zai:\n    contextWindow: 2000000\n", "models.zai.contextWindow"},
 		{"models:\n  zai:\n    tiers:\n      haiku: \"a\\nb\"\n", "models.zai.tiers.haiku"},
+		{"models:\n  chatgpt:\n    model: \"gpt 6\"\n", "models.chatgpt.model"},
 		{"models:\n  chatgpt:\n    classifier: \"gpt 6\"\n", "models.chatgpt.classifier"},
 	} {
 		if _, err := Load(writeConfig(t, tc.yaml)); err == nil || !strings.Contains(err.Error(), tc.field) {

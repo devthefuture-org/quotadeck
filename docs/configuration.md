@@ -97,6 +97,7 @@ When a gateway plan is selected, QuotaDeck routes Claude Code's main model, ever
 | Z.ai | `glm-5.4[1m]` (GLM-5.4) | 1M |
 | Kimi | `k3` (K3) | 256K |
 | OpenCode Go | `deepseek-v4.1-flash` (DeepSeek V4.1 Flash) | 1M |
+| ChatGPT | `gpt-6.3-astra` (GPT-6.3 Astra) when available | From the plan catalog |
 
 Override any field under `models:` in `config.yaml`. Fields you omit keep their defaults:
 
@@ -109,6 +110,7 @@ models:
     tiers:
       haiku: glm-5.3-flash # optional: fable, opus, sonnet, haiku, subagent, classifier
   chatgpt:
+    model: gpt-6.3-astra   # Default in Claude Code when available on your plan
     fable:
       model: gpt-6.2-astra # used for the fable tier when your plan offers it
       name: GPT-6.2 Astra
@@ -117,9 +119,9 @@ models:
 
 A `model` replaced without a `name` is shown by its id: the default name describes the default model. A `[1m]` suffix selects Claude Code's 1M context window; Claude Code strips it before the request reaches the gateway. `contextWindow` sets `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and `CLAUDE_CODE_MAX_CONTEXT_TOKENS`, between 100K and 1M tokens.
 
-ChatGPT's main model comes from the plan's live catalog; its entries are preferences applied when the catalog offers them.
+For ChatGPT, the dashboard and `quotadeck claude` prefer `models.chatgpt.model` for new sessions and the **Default** option in Claude Code. If the preference is empty or missing from your plan's catalog, QuotaDeck uses the first listed model. Use `quotadeck claude --model MODEL` to override it for one session. Fable and the auto mode classifier each fall back to the main model if their preferred model is unavailable.
 
-A changed model applies the next time you select the plan. Until then, the dashboard no longer marks the plan as selected, so a single click moves Claude Code to the new model. Returning to a Claude subscription removes whichever model the last selection wrote.
+After changing `config.yaml`, restart QuotaDeck and select the plan again. For an active ChatGPT plan, click **Reapply ChatGPT settings**. Z.ai, Kimi and OpenCode Go lose their selected indicator until you apply the new model. Start a new Claude Code session to load the changes. Returning to a Claude subscription removes whichever model the last selection wrote.
 
 ## Dashboard configuration
 

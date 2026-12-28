@@ -14,8 +14,8 @@
 #   tiers          optional ids for fable, opus, sonnet, haiku, subagent and
 #                  classifier (auto mode); an empty tier uses `model`
 #
-# ChatGPT picks the main model from the plan's live catalog; these entries are
-# preferences applied when the catalog offers them.
+# ChatGPT uses the first listed model if the preferred model is unavailable.
+# Fable and the classifier each fall back to the selected main model.
 
 zai:
   # https://docs.z.ai/devpack/latest-model
@@ -37,6 +37,7 @@ opencode:
   contextWindow: 1000000
 
 chatgpt:
+  model: gpt-6.3-astra
   fable:
     name: GPT-6.2 Astra
     model: gpt-6.2-astra

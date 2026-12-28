@@ -101,6 +101,7 @@ func TestClaudeCodeEditsFileThroughGateway(t *testing.T) {
 	}
 	var edits atomic.Int32
 	var results atomic.Int32
+	const astra = "gpt-6.3-astra"
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer authorized_test_token" {
 			t.Error("gateway did not use the plan OAuth token")
@@ -108,7 +109,11 @@ func TestClaudeCodeEditsFileThroughGateway(t *testing.T) {
 			return
 		}
 		if r.URL.Path == "/models" {
-			_ = json.NewEncoder(w).Encode(object{"models": []Model{{Slug: "gpt-test", DisplayName: "Test", Visibility: "list"}}})
+			// Without --model the launcher should prefer Astra even when Sol is listed first.
+			_ = json.NewEncoder(w).Encode(object{"models": []Model{
+				{Slug: "gpt-6.2-sol", DisplayName: "GPT-6.2 Sol", Visibility: "list"},
+				{Slug: astra, DisplayName: "GPT-6.3 Astra", Visibility: "list"},
+			}})
 			return
 		}
 		var payload struct {
@@ -116,8 +121,13 @@ func TestClaudeCodeEditsFileThroughGateway(t *testing.T) {
 			Input []object `json:"input"`
 			Tools []object `json:"tools"`
 		}
-		if r.URL.Path != "/responses" || json.NewDecoder(r.Body).Decode(&payload) != nil || payload.Model != "gpt-test" {
+		if r.URL.Path != "/responses" || json.NewDecoder(r.Body).Decode(&payload) != nil || payload.Model == "" {
 			t.Error("unexpected Claude Code request")
+			w.WriteHeader(400)
+			return
+		}
+		if len(payload.Tools) > 0 && payload.Model != astra {
+			t.Errorf("Claude Code used %q for the edit, want %q", payload.Model, astra)
 			w.WriteHeader(400)
 			return
 		}

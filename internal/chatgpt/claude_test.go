@@ -14,6 +14,38 @@ const (
 	LunaModel  = "gpt-6-luna"
 )
 
+func TestClaudeDefaultModel(t *testing.T) {
+	const sol, astra = "gpt-6.2-sol", "gpt-6.3-astra"
+	catalog := []Model{{Slug: sol, ContextWindow: 500_000}, {Slug: astra, ContextWindow: 272_000}}
+	for _, tc := range []struct {
+		name, preferred, override, want string
+	}{
+		{"shipped preference", preferences.Model, "", astra},
+		{"first listed", "", "", sol},
+		{"missing preference", "unavailable", "", sol},
+		{"session override", astra, sol, sol},
+		{"explicit unlisted model", astra, "custom", "custom"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := preferences
+			cfg.Model = tc.preferred
+			selection := SelectClaudeModels(catalog, tc.override, "", cfg)
+			if selection.Default != tc.want || selection.Fable != tc.want || selection.Classifier != tc.want {
+				t.Fatalf("want %q for all models without alternatives, got %+v", tc.want, selection)
+			}
+			env := selection.Environment("endpoint")
+			for _, key := range []string{
+				"ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL",
+				"ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL",
+			} {
+				if env[key] != tc.want {
+					t.Errorf("%s = %q, want %q", key, env[key], tc.want)
+				}
+			}
+		})
+	}
+}
+
 func TestFableModelUsesPlanCatalog(t *testing.T) {
 	const sol = "gpt-6.2-sol"
 	withoutAstra := SelectClaudeModels([]Model{{Slug: sol}}, sol, "", preferences)

@@ -23,6 +23,7 @@ type ChatGPTStatus struct {
 	Available            bool   `json:"available"`
 	Active               bool   `json:"active"`
 	Model                string `json:"model,omitempty"`
+	DefaultModel         string `json:"defaultModel,omitempty"`
 	FableModel           string `json:"fableModel,omitempty"`
 	ClassifierModel      string `json:"classifierModel,omitempty"`
 	ClassifierPreference string `json:"classifierPreference,omitempty"`
@@ -52,7 +53,7 @@ func (m *Manager) ConfigureChatGPT(catalog []chatgpt.Model, classifier *string) 
 	if classifier != nil {
 		preference = *classifier
 	}
-	models := chatgpt.SelectClaudeModels(catalog, catalog[0].Slug, preference, m.models.ChatGPT)
+	models := chatgpt.SelectClaudeModels(catalog, "", preference, m.models.ChatGPT)
 	if classifier != nil && preference != "" && preference != models.Classifier {
 		return ErrChatGPTClassifierUnknown
 	}

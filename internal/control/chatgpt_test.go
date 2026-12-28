@@ -2,7 +2,6 @@ package control
 
 import (
 	"errors"
-	"github.com/devthefuture-org/quotadeck/internal/config"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -10,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/devthefuture-org/quotadeck/internal/chatgpt"
+	"github.com/devthefuture-org/quotadeck/internal/config"
 )
 
 // The shipped ChatGPT preferences (config's models.yaml).
@@ -31,6 +31,54 @@ func prepareChatGPT(t *testing.T, manager *Manager) string {
 	}
 	manager.WithChatGPT(chatgpt.ClaudeEndpoint("127.0.0.1", 9211), database)
 	return key
+}
+
+func TestChatGPTDefaultTracksPlanAvailability(t *testing.T) {
+	manager, paths := testManager(t, &fakeRunner{})
+	prepareChatGPT(t, manager)
+	const sol, astra = "gpt-6.2-sol", "gpt-6.3-astra"
+	original := map[string]any{"env": map[string]any{"ANTHROPIC_DEFAULT_MODEL": "previous"}}
+	if err := writeSettings(paths.ClaudeSettings, original, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	catalog := []chatgpt.Model{
+		{Slug: sol, ContextWindow: 500_000}, {Slug: astraModel, ContextWindow: 272_000},
+		{Slug: lunaModel}, {Slug: astra, ContextWindow: 272_000},
+	}
+	for _, tc := range []struct {
+		models []chatgpt.Model
+		want   string
+		window string
+	}{
+		{catalog[:3], sol, "500000"},
+		{catalog, astra, "272000"},
+		{catalog[:3], sol, "500000"},
+	} {
+		if err := manager.ConfigureChatGPT(tc.models, nil); err != nil {
+			t.Fatal(err)
+		}
+		status := manager.Status(nil).ChatGPT
+		if status.DefaultModel != astra || status.Model != tc.want || status.FableModel != astraModel || status.ClassifierModel != lunaModel {
+			t.Fatalf("unexpected ChatGPT selection: %+v", status)
+		}
+		settings, err := readSettings(paths.ClaudeSettings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		env := settings["env"].(map[string]any)
+		windows := settings["modelSettings"].(map[string]any)
+		if env["ANTHROPIC_DEFAULT_MODEL"] != tc.want || env["CLAUDE_CODE_MAX_CONTEXT_TOKENS"] != tc.window ||
+			len(windows) != 2 || windows[tc.want] == nil || windows[astraModel] == nil {
+			t.Fatalf("unexpected default or context windows for %s", tc.want)
+		}
+	}
+	if err := manager.DeactivateChatGPT(); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := readSettings(paths.ClaudeSettings)
+	if err != nil || !reflect.DeepEqual(restored, original) {
+		t.Fatal("the previous Claude Code default was not restored")
+	}
 }
 
 func TestChatGPTActivationRestoresSettings(t *testing.T) {

@@ -209,6 +209,7 @@ func (m *Manager) Status(states []domain.AccountState) Status {
 	planModelStatus(&status.OpenCode.ZAIStatus, m.models.OpenCode)
 	status.ChatGPT.Available = m.chatGPTEndpoint != ""
 	if status.ChatGPT.Available {
+		status.ChatGPT.DefaultModel = m.models.ChatGPT.Model
 		status.ChatGPT.ClassifierPreference = ChatGPTClassifierPreference(m.paths.ClaudeSettings)
 		status.ChatGPT.DefaultClassifier = m.models.ChatGPT.Classifier
 	}

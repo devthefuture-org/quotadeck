@@ -20,7 +20,7 @@ import (
 func claudeCommand(args []string) error {
 	flags := flag.NewFlagSet("claude", flag.ContinueOnError)
 	configPath := flags.String("config", config.DefaultPath(), "QuotaDeck configuration file")
-	model := flags.String("model", "", "ChatGPT plan model (default: first listed model)")
+	model := flags.String("model", "", "Override the configured ChatGPT model for this session")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -44,9 +44,6 @@ func claudeCommand(args []string) error {
 	if err != nil {
 		return err
 	}
-	if *model == "" {
-		*model = models[0].Slug
-	}
 
 	settings, err := os.CreateTemp("", "quotadeck-claude-*.json")
 	if err != nil {
@@ -68,7 +65,7 @@ func claudeCommand(args []string) error {
 	if err != nil {
 		return err
 	}
-	commandArgs := append([]string{"--settings", settings.Name(), "--model", *model}, flags.Args()...)
+	commandArgs := append([]string{"--settings", settings.Name(), "--model", selection.Default}, flags.Args()...)
 	command := exec.Command(claude, commandArgs...)
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, os.Stdout, os.Stderr
 	// Process variables are also set for Claude Code's print/bare mode.

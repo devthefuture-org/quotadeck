@@ -36,7 +36,9 @@ The dashboard also controls which plan new Claude Code sessions use. Compare con
 
 With the QuotaDeck server running, open **Manage plans → ChatGPT plan → Continue with ChatGPT** and authorize plan usage in your browser. Click **Use ChatGPT in Claude Code** to configure new Claude Code sessions, including the editor extension. Select another plan to switch back. Keep the QuotaDeck server running while using the ChatGPT plan.
 
-When GPT-6.2 Astra is available on your plan, choose it in Claude Code with `/model fable`. QuotaDeck uses the plan catalog to configure the auto-compact window for each model and exposes the same windows to hooks as a JSON map in `QUOTADECK_CHATGPT_CONTEXT_WINDOWS`. Per-model auto-compact settings require Claude Code 2.1.288 or later. Use **Reapply ChatGPT settings** to refresh the catalog for an active plan, then restart an open editor session to load the new settings.
+Claude Code starts on **GPT-6.3 Astra** when your plan offers it. The **Default** option in `/model` uses the same model. Set `models.chatgpt.model` in `config.yaml` to prefer another model. If the preference is empty or unavailable, QuotaDeck uses the first model listed by your plan. Use `/model fable` for GPT-6.2 Astra when available.
+
+Use **Reapply ChatGPT settings** to update an active plan, then restart any open editor session. QuotaDeck uses the plan catalog to configure the auto-compact window for each model and exposes the same windows to hooks as a JSON map in `QUOTADECK_CHATGPT_CONTEXT_WINDOWS`. Per-model auto-compact settings require Claude Code 2.1.288 or later.
 
 Use **Auto mode classifier** in the ChatGPT plan panel to choose the model that checks permissions. The default is GPT-6 Luna if available, or the default conversation model otherwise. The setting applies separately from the conversation model and also works with `quotadeck claude`. It requires Claude Code 2.1.302 or later.
 

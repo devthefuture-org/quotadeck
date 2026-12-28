@@ -42,6 +42,7 @@ type ModelTiers struct {
 
 // ChatGPTModels holds preferences applied when the plan's catalog offers them.
 type ChatGPTModels struct {
+	Model      string      `yaml:"model"`
 	Fable      ModelChoice `yaml:"fable"`
 	Classifier string      `yaml:"classifier"`
 }
@@ -144,6 +145,9 @@ func (c ModelsConfig) Validate() error {
 				return err
 			}
 		}
+	}
+	if err := validateModelID(c.ChatGPT.Model, "models.chatgpt.model", true); err != nil {
+		return err
 	}
 	if err := validateModelID(c.ChatGPT.Fable.Model, "models.chatgpt.fable.model", true); err != nil {
 		return err

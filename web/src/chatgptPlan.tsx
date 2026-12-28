@@ -14,6 +14,7 @@ export type ChatGPTSelection = {
   available: boolean
   active: boolean
   model?: string
+  defaultModel?: string
   fableModel?: string
   classifierModel?: string
   defaultClassifier?: string
@@ -44,7 +45,8 @@ export function ChatGPTPlan({ selection, planBusy, onUse }: {
   const alternateFable = active && fableModel !== model ? fableModel : undefined
   const connected = status?.connected === true
   const chosenClassifier = draft ?? classifierPreference
-  const defaultClassifier = models?.find(item => item.slug === configuredClassifier) ?? models?.[0]
+  const defaultModel = models?.find(item => item.slug === selection?.defaultModel) ?? models?.[0]
+  const defaultClassifier = models?.find(item => item.slug === configuredClassifier) ?? defaultModel
   const missingClassifier = models && chosenClassifier && !models.some(item => item.slug === chosenClassifier)
 
   useEffect(() => {
@@ -125,6 +127,9 @@ export function ChatGPTPlan({ selection, planBusy, onUse }: {
           {available
             ? <p>New Claude Code sessions, including in your editor, use the selected plan. Keep the QuotaDeck server running.</p>
             : <p>Start the QuotaDeck server to select ChatGPT for Claude Code.</p>}
+          {active && model && <p>Default in Claude Code is <code>{model}</code>.</p>}
+          {available && defaultModel && (!active || defaultModel.slug !== model) &&
+            <p>{active ? 'Reapplying' : 'Selecting ChatGPT'} sets Claude Code’s default to <code>{defaultModel.slug}</code>.</p>}
           {alternateFable && <p>Choose <code>/model fable</code> in Claude Code for <code>{alternateFable}</code>.</p>}
           {status.completed > 0 && <p>OpenAI completed {status.completed} {status.completed === 1 ? 'request' : 'requests'} in this QuotaDeck server run.</p>}
           <label for="chatgpt-classifier">Auto mode classifier</label>

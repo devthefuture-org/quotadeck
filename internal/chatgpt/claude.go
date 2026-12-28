@@ -22,26 +22,32 @@ func ClaudeEndpoint(bind string, port int) string {
 	return "http://" + net.JoinHostPort(bind, strconv.Itoa(port)) + GatewayPath
 }
 
-// SelectClaudeModels applies the configured Fable and classifier preferences
-// when the plan's catalog offers them; otherwise both use the default model.
-func SelectClaudeModels(models []Model, defaultModel, classifierPreference string, preferences config.ChatGPTModels) ClaudeModels {
-	selection := ClaudeModels{Default: defaultModel, Fable: defaultModel, Classifier: defaultModel, ContextWindows: map[string]int{}}
-	fable := preferences.Fable.Model
+// SelectClaudeModels gives an explicit --model priority over the configured
+// preference. Without either, use the first model listed by the plan.
+func SelectClaudeModels(models []Model, override, classifierPreference string, preferences config.ChatGPTModels) ClaudeModels {
+	catalog := make(map[string]Model, len(models))
 	for _, model := range models {
-		if fable != "" && model.Slug == fable {
-			selection.Fable, selection.FableName = model.Slug, preferences.Fable.Name
-		}
-		if preferences.Classifier != "" && model.Slug == preferences.Classifier {
-			selection.Classifier = model.Slug
-		}
-		if (model.Slug == defaultModel || fable != "" && model.Slug == fable) && model.ContextWindow >= 100_000 {
-			selection.ContextWindows[model.Slug] = model.ContextWindow
+		catalog[model.Slug] = model
+	}
+	main := override
+	if main == "" && len(models) > 0 {
+		main = models[0].Slug
+		if preferred, ok := catalog[preferences.Model]; ok {
+			main = preferred.Slug
 		}
 	}
-	for _, model := range models {
-		if model.Slug == classifierPreference {
-			selection.Classifier = model.Slug
-			break
+	selection := ClaudeModels{Default: main, Fable: main, Classifier: main, ContextWindows: map[string]int{}}
+	if fable, ok := catalog[preferences.Fable.Model]; ok {
+		selection.Fable, selection.FableName = fable.Slug, preferences.Fable.Name
+	}
+	if classifier, ok := catalog[classifierPreference]; ok {
+		selection.Classifier = classifier.Slug
+	} else if classifier, ok := catalog[preferences.Classifier]; ok {
+		selection.Classifier = classifier.Slug
+	}
+	for _, slug := range []string{main, selection.Fable} {
+		if window := catalog[slug].ContextWindow; window >= 100_000 {
+			selection.ContextWindows[slug] = window
 		}
 	}
 	return selection
@@ -59,7 +65,8 @@ func (models ClaudeModels) Environment(endpoint string) map[string]string {
 		"ANTHROPIC_AUTH_TOKEN": "", "ANTHROPIC_CUSTOM_HEADERS": "",
 		"CLAUDE_CODE_USE_BEDROCK": "", "CLAUDE_CODE_USE_VERTEX": "",
 		"CLAUDE_CODE_USE_FOUNDRY": "", "CLAUDE_CODE_USE_ANTHROPIC_AWS": "",
-		"ANTHROPIC_MODEL": model, "ANTHROPIC_SMALL_FAST_MODEL": model,
+		"ANTHROPIC_MODEL": model, "ANTHROPIC_DEFAULT_MODEL": model,
+		"ANTHROPIC_SMALL_FAST_MODEL":    model,
 		"ANTHROPIC_DEFAULT_HAIKU_MODEL": model, "ANTHROPIC_DEFAULT_SONNET_MODEL": model,
 		"ANTHROPIC_DEFAULT_OPUS_MODEL": model, "ANTHROPIC_DEFAULT_FABLE_MODEL": fableModel,
 		"CLAUDE_CODE_SUBAGENT_MODEL":               model,
